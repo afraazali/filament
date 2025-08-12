@@ -293,6 +293,25 @@ it('can use select options from an enum with `disableOptionsWhenSelectedInSiblin
     $undoRepeaterFake();
 });
 
+it('can use arguments to hide delete', function (): void {
+    $undoRepeaterFake = Repeater::fake();
+
+
+    $deleteAction1 = Filament\Actions\Testing\TestAction::make('delete')
+        ->schemaComponent('hiddenDelete')
+        ->arguments(['item' => "record-1"]);
+
+    $deleteAction2 = Filament\Actions\Testing\TestAction::make('delete')
+        ->schemaComponent('hiddenDelete')
+        ->arguments(['item' => "record-2"]);
+
+    livewire(TestComponentWithRepeater::class)
+        ->assertActionHidden($deleteAction1)
+        ->assertActionVisible($deleteAction2);
+
+    $undoRepeaterFake();
+});
+
 class TestComponentWithRepeater extends Livewire
 {
     public function mount(): void
@@ -304,6 +323,34 @@ class TestComponentWithRepeater extends Livewire
     {
         return $form
             ->components([
+                Repeater::make('hiddenDelete')
+                    ->schema([
+                        TextInput::make('title'),
+                        TextInput::make('category'),
+                    ])
+                    ->default([
+                        [
+                            'title' => 'title 1',
+                            'category' => 'category 1',
+                        ],
+                        [
+                            'title' => 'title 2',
+                            'category' => 'category 2',
+                        ],
+                        [
+                            'title' => 'title 3',
+                            'category' => 'category 3',
+                        ],
+                    ])
+                    ->deleteAction(function ($action) {
+                        $action->hidden(function (array $arguments, Repeater $component): bool {
+                            $items = $component->getState();
+                            $activeItem = $items[$arguments['item']];
+                            return $activeItem && isset($activeItem['title']) && $activeItem['title'] === 'title 1';
+                        });
+
+                        return $action;
+                    }),
                 Repeater::make('normal')
                     ->itemLabel(function (array $state) {
                         return $state['title'] . $state['category'];
